@@ -4,11 +4,21 @@
 <section class="detail-card">
   <span class="eyebrow">جزئیات کتاب</span><h1>{{ book.title }}</h1>
   <p><strong>نویسنده:</strong> {{ book.author }}</p>
+  {% if book.publisher %}<p><strong>ناشر:</strong> {{ book.publisher }}</p>{% endif %}
   {% if book.category %}<p><strong>دسته‌بندی:</strong> {{ book.category }}</p>{% endif %}
   {% if book.isbn %}<p><strong>شابک:</strong> {{ book.isbn }}</p>{% endif %}
   {% if book.published_year %}<p><strong>سال انتشار:</strong> {{ book.published_year }}</p>{% endif %}
   <p><strong>نسخه‌های موجود:</strong> {{ book.available_copies }} از {{ book.total_copies }}</p>
   {% if book.description %}<p>{{ book.description|linebreaks }}</p>{% endif %}
+  {% if user.is_staff %}
+    <p class="form-note">درخواست امانت مخصوص اعضاست.</p>
+  {% elif user.is_authenticated %}
+    {% if book.available_copies > 0 %}<form method="post" action="{% url 'loans:request' book.pk %}">{% csrf_token %}<button class="button" type="submit">درخواست امانت</button></form>{% else %}<p>فعلاً موجود نیست.</p>{% endif %}
+  {% else %}<p><a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">برای درخواست امانت وارد شوید</a></p>{% endif %}
+  {% if user.is_staff %}
+    <p><a class="button" href="{% url 'books:update' book.pk %}">ویرایش</a>
+    <form method="post" action="{% url 'books:delete' book.pk %}" style="display:inline" onsubmit="return confirm('این کتاب حذف شود؟')">{% csrf_token %}<button class="button button-secondary" type="submit">حذف</button></form></p>
+  {% endif %}
   <a class="button button-secondary" href="{% url 'books:list' %}">بازگشت به فهرست</a>
 </section>
 {% endblock %}

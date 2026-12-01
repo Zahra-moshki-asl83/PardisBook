@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}اعضای کتابخانه | PardisBook{% endblock %}
+{% block content %}
+<section class="detail-card" style="max-width:900px">
+  <h1>اعضای کتابخانه</h1>
+  <form method="get" class="search-form">{{ form.q }}<button class="button button-primary" type="submit">جست‌وجو</button></form>
+  <table class="data-table">
+    <thead><tr><th>نام کاربری</th><th>نام</th><th>ایمیل</th><th>امانت فعال</th><th>کل امانت‌ها</th></tr></thead>
+    <tbody>
+    {% for m in members %}
+      <tr><td>{{ m.username }}</td><td>{{ m.get_full_name|default:"—" }}</td><td>{{ m.email|default:"—" }}</td><td>{{ m.active_loans }}</td><td>{{ m.total_loans }}</td></tr>
+    {% empty %}
+      <tr><td colspan="5">عضوی پیدا نشد.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

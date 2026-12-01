@@ -20,3 +20,7 @@ staticfiles/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Database backup archives (private)
+backups/
+*.dump

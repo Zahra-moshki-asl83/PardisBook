@@ -1,46 +1,22 @@
 from django.contrib import admin
-
-# Register your models here.
-
-from .models import Loan, Reservation
-
-
+from .models import Loan, Renewal, Fine
 @admin.register(Loan)
 class LoanAdmin(admin.ModelAdmin):
-
-    list_display = (
-        "book",
-        "user",
-        "loan_date",
-        "due_date",
-        "return_date",
-        "status",
-        "fine_amount",
-    )
-
-    list_filter = ("status", "loan_date", "due_date")
-
-    search_fields = (
-        "book__title",
-        "user__username",
-        "user__first_name",
-        "user__last_name",
-    )
-
-
-@admin.register(Reservation)
-class ReservationAdmin(admin.ModelAdmin):
-
-    list_display = (
-        "book",
-        "user",
-        "reserved_at",
-        "status",
-    )
-
-    list_filter = ("status", "reserved_at")
-
-    search_fields = (
-        "book__title",
-        "user__username",
-    )
+    list_display = ("user", "book", "status", "requested_at", "due_date", "return_date")
+    list_filter = ("status",)
+    search_fields = ("user__username", "book__title")
+    readonly_fields = ("user", "book", "status", "requested_at", "loan_date", "due_date", "return_date")
+    def has_add_permission(self, request): return False
+    def has_delete_permission(self, request, obj=None): return False
+@admin.register(Renewal)
+class RenewalAdmin(admin.ModelAdmin):
+    list_display = ("loan", "status", "requested_at")
+    readonly_fields = ("loan", "status", "requested_at")
+    def has_add_permission(self, request): return False
+    def has_delete_permission(self, request, obj=None): return False
+@admin.register(Fine)
+class FineAdmin(admin.ModelAdmin):
+    list_display = ("loan", "amount", "is_paid")
+    readonly_fields = ("loan", "amount", "is_paid")
+    def has_add_permission(self, request): return False
+    def has_delete_permission(self, request, obj=None): return False

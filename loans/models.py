@@ -1,128 +1,40 @@
-from django.db import models
-
-# Create your models here.
-
-from decimal import Decimal
-
 from django.conf import settings
-from django.utils import timezone
-from django.core.validators import MinValueValidator
+from django.db import models
+from django.db.models import Q
 
+class LoanManager(models.Manager):
+    def active(self):
+        return self.filter(status="active")
+    def pending(self):
+        return self.filter(status="pending")
 
 class Loan(models.Model):
-
-    class Status(models.TextChoices):
-        ACTIVE = "active", "در حال امانت"
-        RETURNED = "returned", "بازگردانده شده"
-        CANCELLED = "cancelled", "لغو شده"
-
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        related_name="loans",
-        verbose_name="عضو کتابخانه"
-    )
-
-    book = models.ForeignKey(
-        "books.Book",
-        on_delete=models.PROTECT,
-        related_name="loans",
-        verbose_name="کتاب"
-    )
-
-    loan_date = models.DateField(
-        default=timezone.localdate,
-        verbose_name="تاریخ امانت"
-    )
-
-    due_date = models.DateField(
-        verbose_name="تاریخ بازگشت"
-    )
-
-    return_date = models.DateField(
-        null=True,
-        blank=True,
-        verbose_name="تاریخ تحویل واقعی"
-    )
-
-    status = models.CharField(
-        max_length=12,
-        choices=Status.choices,
-        default=Status.ACTIVE,
-        verbose_name="وضعیت امانت"
-    )
-
-    fine_amount = models.DecimalField(
-        max_digits=8,
-        decimal_places=2,
-        default=Decimal("0.00"),
-        validators=[MinValueValidator(Decimal("0.00"))],
-        verbose_name="مبلغ جریمه"
-    )
-
-    notes = models.TextField(
-        blank=True,
-        verbose_name="توضیحات"
-    )
-
-    created_at = models.DateTimeField(
-        auto_now_add=True
-    )
-
+    STATUS = [("pending", "در انتظار تأیید"), ("active", "فعال"), ("returned", "بازگشت داده شده"), ("rejected", "رد شده")]
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="library_loans")
+    book = models.ForeignKey("books.Book", on_delete=models.PROTECT, related_name="loans")
+    requested_at = models.DateTimeField(auto_now_add=True)
+    loan_date = models.DateTimeField(null=True, blank=True)
+    due_date = models.DateTimeField(null=True, blank=True)
+    return_date = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=STATUS, default="pending")
+    objects = LoanManager()
     class Meta:
-        verbose_name = "امانت کتاب"
-        verbose_name_plural = "امانت‌های کتاب"
-        ordering = ["-loan_date"]
-
+        ordering = ["-requested_at"]
+        constraints = [models.UniqueConstraint(fields=["user", "book"], condition=Q(status__in=["pending", "active"]), name="one_open_loan_per_user_book")]
     def __str__(self):
-        return f"{self.book.title} - {self.user.username}"
+        return f"{self.user} / {self.book} / {self.get_status_display()}"
 
-    @property
-    def is_overdue(self):
-        return (
-            self.status == self.Status.ACTIVE
-            and self.due_date < timezone.localdate()
-        )
-
-
-class Reservation(models.Model):
-
-    class Status(models.TextChoices):
-        PENDING = "pending", "در انتظار"
-        READY = "ready", "آماده تحویل"
-        CANCELLED = "cancelled", "لغو شده"
-        EXPIRED = "expired", "منقضی شده"
-
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        related_name="reservations",
-        verbose_name="عضو کتابخانه"
-    )
-
-    book = models.ForeignKey(
-        "books.Book",
-        on_delete=models.PROTECT,
-        related_name="reservations",
-        verbose_name="کتاب"
-    )
-
-    reserved_at = models.DateTimeField(
-        default=timezone.now,
-        verbose_name="تاریخ رزرو"
-    )
-
-    status = models.CharField(
-        max_length=12,
-        choices=Status.choices,
-        default=Status.PENDING,
-        verbose_name="وضعیت رزرو"
-    )
-
+class Renewal(models.Model):
+    STATUS = [("pending", "در انتظار"), ("approved", "تأیید"), ("rejected", "رد")]
+    loan = models.ForeignKey(Loan, on_delete=models.CASCADE, related_name="renewals")
+    requested_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=12, choices=STATUS, default="pending")
     class Meta:
-        verbose_name = "رزرو کتاب"
-        verbose_name_plural = "رزروهای کتاب"
-        ordering = ["-reserved_at"]
+        constraints = [models.UniqueConstraint(fields=["loan"], condition=Q(status="pending"), name="one_pending_renewal_per_loan")]
 
+class Fine(models.Model):
+    loan = models.OneToOneField(Loan, on_delete=models.PROTECT, related_name="fine")
+    amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    is_paid = models.BooleanField(default=False)
     def __str__(self):
-        return f"{self.book.title} - {self.user.username}"
+        return f"{self.loan_id}: {self.amount}"

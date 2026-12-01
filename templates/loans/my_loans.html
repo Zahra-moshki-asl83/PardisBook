@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}امانت‌های من{% endblock %}
+{% block content %}
+<section class="detail-card">
+  <h1>امانت‌های من</h1>
+  <p><a href="{% url 'books:list' %}">جست‌وجوی کتاب</a></p>
+  {% for loan in loans %}
+    <article class="loan-item">
+      <h3>{{ loan.book.title }}</h3>
+      <p>وضعیت: {{ loan.get_status_display }} | موعد بازگشت: {{ loan.due_date|date:"Y/m/d"|default:"پس از تأیید مشخص می‌شود" }}</p>
+      {% if loan.status == "active" %}
+        <form method="post" action="{% url 'loans:renew' loan.pk %}">
+          {% csrf_token %}
+          <button class="button" type="submit">درخواست تمدید</button>
+        </form>
+      {% endif %}
+      {% for renewal in loan.renewals.all %}
+        <p>درخواست تمدید: {{ renewal.get_status_display }}</p>
+      {% endfor %}
+      {% if loan.status == "active" and loan.due_date < now %}<p><strong>موعد بازگشت گذشته است.</strong></p>{% endif %}
+      {% if loan.fine %}<p>جریمه: {{ loan.fine.amount }}{% if loan.fine.is_paid %} (پرداخت‌شده){% endif %}</p>{% endif %}
+    </article>
+  {% empty %}
+    <p>هنوز امانتی ثبت نکرده‌اید.</p>
+  {% endfor %}
+</section>
+{% endblock %}

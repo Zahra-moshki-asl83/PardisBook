@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}مدیریت امانت‌ها{% endblock %}
+{% block content %}
+<section class="detail-card">
+  <h1>مدیریت امانت‌ها (کتابدار)</h1>
+  <form method="get" class="search-form">
+    {{ form.q }} {{ form.status }}
+    <button class="button button-primary" type="submit">فیلتر</button>
+  </form>
+
+  {% for loan in loans %}
+    <article class="loan-item">
+      <h3>{{ loan.book.title }} — {{ loan.user.username }}</h3>
+      <p>وضعیت: {{ loan.get_status_display }} | موعد: {{ loan.due_date|date:"Y/m/d"|default:"—" }}</p>
+      {% if loan.status == "pending" %}
+        <form method="post" action="{% url 'loans:decide' loan.pk 'approve' %}">
+          {% csrf_token %}<button class="button">تأیید امانت</button>
+        </form>
+        <form method="post" action="{% url 'loans:decide' loan.pk 'reject' %}">
+          {% csrf_token %}<button class="button button-secondary">رد درخواست</button>
+        </form>
+      {% elif loan.status == "active" %}
+        <form method="post" action="{% url 'loans:decide' loan.pk 'return' %}">
+          {% csrf_token %}<button class="button">ثبت بازگشت</button>
+        </form>
+      {% endif %}
+      {% if loan.due_date %}
+        <form method="post" action="{% url 'loans:fine' loan.pk %}">
+          {% csrf_token %}
+          <label>جریمه تأخیر <input type="number" min="0" step="0.01" name="amount" required></label>
+          <button class="button button-secondary">ثبت جریمه</button>
+        </form>
+      {% endif %}
+    </article>
+  {% empty %}
+    <p>درخواستی وجود ندارد.</p>
+  {% endfor %}
+
+  <h2>درخواست‌های تمدید</h2>
+  {% for renewal in renewals %}
+    <article class="loan-item">
+      <p>{{ renewal.loan.user.username }} — {{ renewal.loan.book.title }}</p>
+      <form method="post" action="{% url 'loans:decide_renewal' renewal.pk 'approve' %}">
+        {% csrf_token %}<button class="button">تأیید تمدید</button>
+      </form>
+      <form method="post" action="{% url 'loans:decide_renewal' renewal.pk 'reject' %}">
+        {% csrf_token %}<button class="button button-secondary">رد تمدید</button>
+      </form>
+    </article>
+  {% empty %}
+    <p>درخواست تمدید جدیدی وجود ندارد.</p>
+  {% endfor %}
+</section>
+{% endblock %}
